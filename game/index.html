@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Brief Tactics</title>
+<meta name="claude:search" content="Game strategi giliran di papan kotak 8x8. Pemain menggerakkan tiga unit, menyerang musuh sesuai jarak, dan memenangkan tiga map. Turn-based tactics, mirip catur perang sederhana.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: urutan giliran di atas, papan di kiri, panel unit di kanan; satu kolom di HP */
+:root{
+  --bg:#e9eee8; --panel:#f8faf5; --ink:#17261f; --mute:#54685d; --line:#bccabf;
+  --tile:#d5dfcb; --tile2:#cbd7c0; --water:#7fb0bd;
+  --ally:#1f5fae; --foe:#b3362b; --on:#ffffff; --move:#4b8fe0; --hit:#e0564a; --gold:#d99a14; --forest:#9dbb88;
+  --display:ui-sans-serif,system-ui,sans-serif; --body:system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101814; --panel:#18231d; --ink:#e6eee8; --mute:#9db0a4; --line:#324239;
+  --tile:#2b3a2f; --tile2:#263429; --water:#1f4a58;
+  --ally:#5b9bea; --foe:#e8675a; --on:#0c1410; --move:#5b9bea; --hit:#f07568; --gold:#f0b838; --forest:#3f5f3c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101814; --panel:#18231d; --ink:#e6eee8; --mute:#9db0a4; --line:#324239;
+  --tile:#2b3a2f; --tile2:#263429; --water:#1f4a58;
+  --ally:#5b9bea; --foe:#e8675a; --on:#0c1410; --move:#5b9bea; --hit:#f07568; --gold:#f0b838; --forest:#3f5f3c; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body)}
+main{max-width:900px;margin:0 auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:12px}
+h1,h2{font-family:var(--display);margin:0;letter-spacing:.01em}
+h1{font-size:1.7rem} h2{font-size:1.1rem}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.maps,.btns{display:flex;flex-wrap:wrap;gap:6px}
+button{font:700 .9rem var(--body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed="true"],button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+#queue{display:flex;gap:6px;overflow-x:auto;padding:3px;align-items:center;min-width:0}
+#queue b{font-family:var(--display);white-space:nowrap;margin-right:4px}
+.chip{flex:none;width:52px;height:62px;position:relative;padding:0;border:0;background:none}
+.chip small{position:absolute;left:0;right:0;bottom:0;font:.62rem/1.2 var(--body);text-align:center;color:var(--ink)}
+.chip.now{outline:3px solid var(--gold);border-radius:8px}
+.chip.done{opacity:.35}
+.layout{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) 280px;align-items:start}
+@media (max-width:700px){.layout{grid-template-columns:minmax(0,1fr)}}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.tile{aspect-ratio:1;position:relative;padding:0;border:0;border-radius:0;background:var(--tile);min-width:0}
+.tile.alt{background:var(--tile2)}
+.tile.water{background:repeating-linear-gradient(170deg,var(--water) 0 7px,color-mix(in srgb,var(--water) 75%,var(--panel)) 7px 10px)}
+.tile.forest{background:var(--forest)}
+.tree{position:absolute;inset:0;width:100%;height:100%;fill:color-mix(in srgb,var(--ink) 30%,var(--forest))}
+.tile.danger::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--hit) 55%,transparent) 0 3px,transparent 3px 9px)}
+.tile.own{outline:3px dashed var(--gold);outline-offset:-4px}
+.tile:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.tile.foemove::after{content:"";position:absolute;inset:6%;border-radius:4px;background:color-mix(in srgb,var(--hit) 40%,transparent);border:2px solid var(--hit)}
+.tile.aim{box-shadow:inset 0 0 0 5px var(--gold)}
+.tile.move::after,.tile.range::after{content:"";position:absolute;inset:6%;border-radius:4px;background:color-mix(in srgb,var(--move) 38%,transparent);border:2px solid var(--move)}
+.tile.range::after{background:none;border:2px dashed var(--hit)}
+.tile.hit{box-shadow:inset 0 0 0 3px var(--hit);background:color-mix(in srgb,var(--hit) 40%,var(--tile))}
+.tile.active{box-shadow:inset 0 0 0 3px var(--gold)}
+.unit{position:absolute;inset:8% 8% 13%;display:grid;place-items:center;background:var(--ally);color:var(--on);border-radius:50% 50% 45% 45%;z-index:1}
+.unit.foe{background:var(--foe);border-radius:0;clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%)}
+.unit svg{width:66%;height:66%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.chip .unit{inset:2px 7px 22px}
+.chip .hp{left:9px;right:9px;bottom:14px;height:5px}
+#goal{font-size:.9rem}
+.stars{color:var(--gold);letter-spacing:.05em}
+#rStars{font-size:2rem}
+.hp{position:absolute;left:8%;right:8%;bottom:4%;height:7%;background:var(--panel);border-radius:3px;overflow:hidden;z-index:1}
+.hp i{display:block;height:100%;background:var(--ally)}
+.hp.foe i{background:var(--foe)}
+.pop{position:absolute;inset:0;display:grid;place-items:center;z-index:3;font:700 1.3rem var(--display);color:var(--ink);text-shadow:0 0 4px var(--panel),0 0 4px var(--panel);pointer-events:none;animation:pop .7s forwards}
+.dmg.ko{background:var(--ink);color:var(--bg)}
+.shake{animation:shake .3s}
+@keyframes shake{25%{translate:-12% 0}75%{translate:12% 0}}
+.dmg{position:absolute;top:0;right:1px;z-index:2;font:700 .7rem var(--display);background:var(--hit);color:var(--on);border-radius:3px;padding:0 3px}
+@keyframes pop{to{transform:translateY(-35%);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}.shake{animation:none}}
+aside{display:grid;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:8px}
+dl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0;text-align:center}
+dt{font-size:.75rem;color:var(--mute)} dd{margin:0;font:700 1.15rem var(--display);font-variant-numeric:tabular-nums}
+p{margin:0} .mute{color:var(--mute)}
+#log{list-style:none;margin:0;padding:0;max-height:130px;overflow-y:auto;font-size:.85rem;color:var(--mute)}
+#log li:first-child{color:var(--ink)}
+.boardwrap{position:relative;min-width:0}
+#actions{display:flex;gap:6px}
+#result{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:color-mix(in srgb,var(--bg) 88%,transparent);z-index:20;padding:16px}
+#result h2{font-size:2.2rem}
+@media (max-width:700px){
+  main{padding-bottom:84px}
+  #actions{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  #actions button{flex:1;min-height:44px}
+  h1{font-size:1.4rem}
+  .maps{flex-wrap:nowrap;overflow-x:auto;max-width:100%;min-width:0;padding:3px}
+  .maps button{font-size:.8rem;padding:7px 9px;white-space:nowrap}
+}
+details summary{cursor:pointer;font-weight:700}
+details ul{margin:8px 0 0;padding-left:18px}
+</style>
+
+<main>
+  <header>
+    <h1>Brief Tactics</h1>
+    <nav class="maps" id="maps" aria-label="Pilih map"></nav>
+  </header>
+  <div id="queue" aria-label="Urutan giliran"></div>
+  <p id="goal"></p>
+  <div class="layout">
+    <div class="boardwrap">
+      <div id="board"></div>
+      <div id="result" hidden role="status">
+        <h2 id="rTitle"></h2><p id="rStars" class="stars"></p><p id="rText"></p>
+        <div class="btns"><button id="rNext" class="primary">Map berikutnya</button><button id="rRetry">Ulangi map</button></div>
+      </div>
+    </div>
+    <aside>
+      <section class="card" id="info" aria-live="polite"></section>
+      <div class="btns">
+        <div id="actions">
+          <button id="end" class="primary">Akhiri giliran</button>
+          <button id="undo">Batal gerak</button>
+        </div>
+        <button id="restart">Ulang map</button>
+        <button id="threat" aria-pressed="false">Zona bahaya</button>
+        <button id="sound" aria-pressed="true">Suara</button>
+      </div>
+      <section class="card"><h2>Catatan tempur</h2><ul id="log"></ul></section>
+      <details class="card">
+        <summary>Cara bermain</summary>
+        <ul>
+          <li>Giliran berjalan per unit, dari kecepatan tertinggi.</li>
+          <li>Saat giliranmu, ketuk kotak biru untuk bergerak, lalu serang musuh bertanda merah. Ketuk unit di antrean untuk melihat jangkauannya.</li>
+          <li>Ketuk musuh sekali untuk melihat perkiraan kerusakan, sekali lagi untuk menyerang.</li>
+          <li>Menyerang mengakhiri giliran. Gerak boleh dibatalkan sebelum menyerang.</li>
+          <li>Pemanah tidak bisa menyerang musuh yang menempel.</li>
+          <li>Air tidak bisa dilewati, tetapi panah bisa melintasinya.</li>
+          <li>Unit di hutan menerima 1 kerusakan lebih sedikit.</li>
+          <li>Tombol Zona bahaya mengarsir kotak yang bisa diserang musuh pada giliran mereka.</li>
+          <li>Bintang: satu untuk tiap unitmu yang selamat saat menang.</li>
+          <li>Keyboard: tombol panah pindah kotak, Enter memilih, Esc menutup info.</li>
+          <li>Ketuk unit lain untuk melihat statistik dan jarak serangnya.</li>
+          <li>Menang bila semua musuh kalah. Kalah bila semua unitmu gugur.</li>
+        </ul>
+      </details>
+    </aside>
+  </div>
+</main>
+
+<script>
+const ICON={
+  ksatria:'<path d="M21 3v4L11 17l-4-4L17 3zM4 11l9 9M7 17l-4 4"/>',
+  pemanah:'<path d="M6 3c9 2 13 7 15 15M6 3l15 15M3 21l11-11M10 10h4v4"/>',
+  tombak:'<path d="M3 21L14 10M13 11c-1-5 3-8 8-8 0 5-3 9-8 8z"/>',
+  grunt:'<path d="M6 20l9-12M12 4c5-1 9 3 8 8-3-1-6-3-8-8z"/>',
+  pembidik:'<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  raksasa:'<path d="M5 8l3 4 4-8 4 8 3-4v11H5z"/>'
+};
+const TYPES={
+  ksatria:{short:'Ksatria',name:'Ksatria',hp:14,atk:5,move:3,min:1,max:1,spd:5},
+  pemanah:{short:'Pemanah',name:'Pemanah',hp:9,atk:4,move:3,min:2,max:3,spd:7},
+  tombak:{short:'Tombak',name:'Penombak',hp:11,atk:4,move:4,min:1,max:2,spd:6},
+  grunt:{short:'Kapak',name:'Prajurit kapak',hp:9,atk:3,move:3,min:1,max:1,spd:4},
+  pembidik:{short:'Bidik',name:'Pembidik',hp:7,atk:3,move:2,min:2,max:3,spd:6},
+  raksasa:{short:'Panglima',name:'Panglima',hp:14,atk:4,move:2,min:1,max:1,spd:3}
+};
+const ALLY=['ksatria','pemanah','tombak'];
+const MAPS=[
+ {name:'Padang Rumput',short:'Padang',tiles:['........','........','...TT...','...~~...','...~~...','.T....T.','........','........'],
+  ally:[[1,7],[3,7],[5,7]],foe:[['grunt',2,1],['grunt',5,1],['grunt',3,0,4],['pembidik',4,0]]},
+ {name:'Penyeberangan',short:'Sungai',tiles:['........','........','...TT...','~~.~~.~~','~~.~~.~~','..T..T..','........','........'],
+  ally:[[2,7],[4,7],[5,6]],foe:[['grunt',2,2],['grunt',5,2],['grunt',3,0,3],['pembidik',1,1],['pembidik',6,1]]},
+ {name:'Benteng Panglima',short:'Benteng',tiles:['........','.~....~.','.~....~.','...TT...','..~..~..','T......T','........','........'],
+  ally:[[2,7],[4,7],[6,7]],foe:[['raksasa',3,0],['grunt',2,2],['grunt',5,2],['pembidik',4,1]]}
+];
+const N=8,$=id=>document.getElementById(id);
+let S,gen=0,inspect=null,aim=null,armed=null,armTimer,turnAt=0,pops=[],FAST=false;
+
+function load(m){
+  gen++;inspect=null;aim=null;armed=null;pops=[];
+  const units=[];
+  const add=(type,side,x,y,hp)=>units.push({id:units.length,type,side,x,y,hp:hp||TYPES[type].hp});
+  MAPS[m].ally.forEach((p,i)=>add(ALLY[i],'ally',p[0],p[1]));
+  MAPS[m].foe.forEach(f=>add(f[0],'foe',f[1],f[2],f[3]));
+  S={map:m,units,round:1,queue:[],qi:0,moved:null,over:null,log:[]};
+  newQueue();say('Map '+(m+1)+': '+MAPS[m].name+'. Kalahkan semua musuh.');
+  begin();
+}
+function newQueue(){
+  S.queue=S.units.filter(u=>u.hp>0).sort((a,b)=>TYPES[b.type].spd-TYPES[a.type].spd||(a.side==='ally'?-1:1)-(b.side==='ally'?-1:1)||a.id-b.id).map(u=>u.id);
+  S.qi=0;
+}
+const cur=()=>S.units[S.queue[S.qi]];
+const at=(x,y)=>S.units.find(u=>u.hp>0&&u.x===x&&u.y===y);
+const water=(x,y)=>MAPS[S.map].tiles[y][x]==='~';
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const inRange=(u,pos,t)=>{const d=dist(pos,t),k=TYPES[u.type];return d>=k.min&&d<=k.max};
+const near=(x,y)=>[[x+1,y],[x-1,y],[x,y+1],[x,y-1]].filter(([a,b])=>a>=0&&b>=0&&a<N&&b<N&&!water(a,b));
+
+/* kotak yang bisa dituju: kawan boleh dilewati, musuh menghalangi */
+function reach(u){
+  const seen=new Map([[u.x+','+u.y,0]]),q=[[u.x,u.y,0]],out=[{x:u.x,y:u.y}];
+  while(q.length){
+    const [x,y,d]=q.shift();
+    if(d>=TYPES[u.type].move)continue;
+    for(const [a,b] of near(x,y)){
+      const o=at(a,b),key=a+','+b;
+      if(seen.has(key)||(o&&o.side!==u.side))continue;
+      seen.set(key,d+1);q.push([a,b,d+1]);
+      if(!o)out.push({x:a,y:b});
+    }
+  }
+  return out;
+}
+function say(t){S.log.unshift(t);S.log.length=Math.min(S.log.length,30)}
+function move(u,x,y){u.x=x;u.y=y}
+const forest=(x,y)=>MAPS[S.map].tiles[y][x]==='T';
+const damage=(u,t)=>Math.max(1,TYPES[u.type].atk-(forest(t.x,t.y)?1:0));
+function threat(){
+  const set=new Set();
+  for(const e of S.units.filter(e=>e.hp>0&&e.side==='foe'))
+    for(const p of reach(e))for(let y=0;y<N;y++)for(let x=0;x<N;x++)
+      if(!water(x,y)&&inRange(e,p,{x,y}))set.add(x+','+y);
+  return set;
+}
+function attack(u,t){
+  const dmg=damage(u,t);
+  t.hp=Math.max(0,t.hp-dmg);
+  pops.push({x:t.x,y:t.y,text:t.hp?'-'+dmg:'KO'});
+  sfx(t.hp?'hit':'ko');
+  say(label(u)+' menyerang '+label(t)+' (-'+dmg+')'+(t.hp?'.':'. '+label(t)+' kalah!'));
+}
+const label=u=>TYPES[u.type].name+(u.side==='foe'?' musuh':'');
+
+function checkOver(){
+  const alive=side=>S.units.some(u=>u.side===side&&u.hp>0);
+  if(!alive('foe'))S.over='win';else if(!alive('ally'))S.over='lose';
+  if(S.over){sfx(S.over);if(S.over==='win')saveStars()}
+  return S.over;
+}
+function endTurn(){
+  S.moved=null;inspect=null;aim=null;
+  if(checkOver()){say(S.over==='win'?'Map dimenangkan.':'Map gagal.');render();return}
+  do{
+    S.qi++;
+    if(S.qi>=S.queue.length){S.round++;newQueue()}
+  }while(cur().hp<=0);
+  begin();
+}
+function begin(){
+  turnAt=performance.now();
+  render();
+  if(cur().side==='foe'&&!S.over)enemyTurn();
+}
+
+/* AI: serang bila terjangkau (utamakan yang bisa dikalahkan), jika tidak dekati target */
+function plan(u){
+  const targets=S.units.filter(t=>t.hp>0&&t.side!==u.side),spots=reach(u);
+  let best=null;
+  for(const p of spots)for(const t of targets){
+    if(!inRange(u,p,t))continue;
+    const exposed=targets.filter(e=>e!==t&&inRange(e,e,p)).length;
+    const score=(t.hp<=damage(u,t)?1000:0)-t.hp*10+dist(p,t)*3-exposed*2+(forest(p.x,p.y)?2:0);
+    if(!best||score>best.score)best={p,t,score};
+  }
+  if(best)return best;
+  /* jarak jalan (memutari air) ke posisi serang terdekat */
+  const d=new Map(),q=[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)
+    if(!water(x,y)&&targets.some(t=>inRange(u,{x,y},t))){d.set(x+','+y,0);q.push([x,y])}
+  while(q.length){
+    const [x,y]=q.shift();
+    for(const [a,b] of near(x,y))if(!d.has(a+','+b)){d.set(a+','+b,d.get(x+','+y)+1);q.push([a,b])}
+  }
+  const val=p=>d.has(p.x+','+p.y)?d.get(p.x+','+p.y):99;
+  return {p:spots.reduce((m,p)=>val(p)<val(m)?p:m),t:null};
+}
+function enemyTurn(){
+  const g=gen,u=cur(),wait=ms=>new Promise(r=>setTimeout(r,FAST?0:ms));
+  (async()=>{
+    await wait(500);if(g!==gen)return;
+    const a=plan(u);move(u,a.p.x,a.p.y);render();
+    await wait(400);if(g!==gen)return;
+    if(a.t){attack(u,a.t);render();await wait(600);if(g!==gen)return}
+    endTurn();
+  })();
+}
+
+function tap(x,y){
+  const u=cur(),o=at(x,y),mine=!S.over&&u.side==='ally';
+  if(mine&&o&&o.side==='foe'&&inRange(u,u,o)){
+    if(aim===o.id){aim=null;attack(u,o);endTurn()}
+    else{aim=o.id;inspect=null;render()}
+    return;
+  }
+  const closing=inspect!=null||aim!=null;aim=null;
+  if(mine&&!closing&&!o&&!S.moved&&reach(u).some(p=>p.x===x&&p.y===y)){
+    S.moved={x:u.x,y:u.y};move(u,x,y);render();return;
+  }
+  inspect=o&&o!==u?o.id:null;render();
+}
+
+/* progres & suara: opsional, game tetap jalan tanpa keduanya */
+let stars={};try{stars=JSON.parse(localStorage.getItem('bt-stars'))||{}}catch(e){}
+const starText=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+const alive=side=>S.units.filter(u=>u.side===side&&u.hp>0).length;
+function saveStars(){stars[S.map]=Math.max(stars[S.map]||0,alive('ally'));try{localStorage.setItem('bt-stars',JSON.stringify(stars))}catch(e){}}
+let audio,sound=true,showThreat=false,lastPos={},lastGen=-1;
+const NOTES={move:[[330,.05]],hit:[[160,.09]],ko:[[220,.07],[110,.16]],win:[[523,.1],[659,.1],[784,.22]],lose:[[294,.15],[196,.3]]};
+function sfx(name){
+  if(!sound||FAST)return;
+  try{
+    audio=audio||new AudioContext();audio.resume();
+    let t=audio.currentTime;
+    for(const [f,d] of NOTES[name]){
+      const o=audio.createOscillator(),g=audio.createGain();
+      o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+      o.connect(g).connect(audio.destination);o.start(t);o.stop(t+d);t+=d;
+    }
+  }catch(e){}
+}
+const TREE='<svg class="tree" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13h2v7H6zM16 16h2v5h-2z"/><circle cx="7" cy="9" r="5.5"/><circle cx="17" cy="12" r="5"/></svg>';
+const svg=t=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[t]+'</svg>';
+const token=u=>'<span class="unit '+u.side+'">'+svg(u.type)+'</span>';
+const bar=u=>'<span class="hp '+u.side+'"><i style="width:'+(u.hp/TYPES[u.type].hp*100)+'%"></i></span>';
+
+function render(){
+  const u=cur(),mine=!S.over&&u.side==='ally',seen=inspect!=null?S.units[inspect]:null;
+  const target=aim!=null?S.units[aim]:null;
+  const moves=seen?reach(seen):mine&&!S.moved?reach(u):[];
+  const strikes=(x,y)=>moves.some(p=>inRange(seen,p,{x,y}));
+  const danger=showThreat&&!S.over?threat():new Set();
+  const board=$('board'),focused=document.activeElement&&document.activeElement.dataset.pos;
+  board.textContent='';
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const b=document.createElement('button'),o=at(x,y);
+    b.className='tile'+((x+y)%2?' alt':'');b.dataset.pos=x+','+y;
+    let desc='Kolom '+(x+1)+', baris '+(y+1);
+    if(forest(x,y)){b.classList.add('forest');b.innerHTML=TREE;desc+=', hutan'}
+    if(danger.has(x+','+y)){b.classList.add('danger');desc+=', zona bahaya'}
+    if(water(x,y)){b.classList.add('water');desc+=', air'}
+    else if(seen){
+      if(!o&&moves.some(p=>p.x===x&&p.y===y)){b.classList.add(seen.side==='foe'?'foemove':'move');desc+=', bisa ia tuju'}
+      else if(strikes(x,y)){b.classList.add('range');desc+=', bisa ia serang'}
+    }else{
+      if(!o&&moves.some(p=>p.x===x&&p.y===y)){b.classList.add('move');desc+=', bisa dituju'}
+      if(mine&&!o&&inRange(u,u,{x,y})){b.classList.add('own');desc+=', dalam jarak serang'}
+    }
+    if(o){
+      b.insertAdjacentHTML('beforeend',token(o)+bar(o));desc+=', '+label(o)+', HP '+o.hp;
+      if(o===u&&!S.over)b.classList.add('active');
+      if(mine&&o.side==='foe'&&inRange(u,u,o)){
+        b.classList.add('hit');desc+=', bisa diserang';
+        if(o===target)b.classList.add('aim');
+        const d=damage(u,o);
+        b.insertAdjacentHTML('beforeend','<span class="dmg'+(d>=o.hp?' ko">KO':'">-'+d)+'</span>');
+      }
+    }
+    pops.filter(p=>p.x===x&&p.y===y).forEach(p=>{b.querySelector('.unit')?.classList.add('shake');b.insertAdjacentHTML('beforeend','<span class="pop">'+p.text+'</span>')});
+    b.setAttribute('aria-label',desc);b.onclick=()=>tap(x,y);
+    board.appendChild(b);
+  }
+  pops=[];
+  /* geser token dari kotak lama ke kotak baru */
+  const step=board.firstChild.offsetWidth+2,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  for(const w of S.units){
+    const old=lastPos[w.id];
+    if(lastGen===gen&&old&&w.hp>0&&(old.x!==w.x||old.y!==w.y)){
+      sfx('move');
+      if(!still)board.querySelector('[data-pos="'+w.x+','+w.y+'"] .unit').animate(
+        [{translate:(old.x-w.x)*step+'px '+(old.y-w.y)*step+'px'},{translate:'0 0'}],{duration:220,easing:'ease-out'});
+    }
+    lastPos[w.id]={x:w.x,y:w.y};
+  }
+  lastGen=gen;
+  if(focused)board.querySelector('[data-pos="'+focused+'"]').focus({preventScroll:true});
+
+  $('queue').innerHTML='<b>Ronde '+S.round+'</b>'+S.queue.map((id,i)=>{const q=S.units[id];
+    return q.hp>0?'<button class="chip'+(i===S.qi&&!S.over?' now':i<S.qi?' done':'')+'" data-id="'+id+'" aria-label="'+label(q)+', HP '+q.hp+(i===S.qi?', sedang bergiliran':'')+'">'+token(q)+bar(q)+'<small>'+TYPES[q.type].short+'</small></button>':''}).join('');
+  $('goal').textContent='Target: kalahkan semua musuh. Musuh tersisa '+alive('foe')+', unitmu '+alive('ally')+'.';
+  $('threat').setAttribute('aria-pressed',showThreat);
+  $('sound').setAttribute('aria-pressed',sound);$('sound').textContent=sound?'Suara: nyala':'Suara: mati';
+
+  const s=target||seen||u,k=TYPES[s.type];
+  const anyTarget=S.units.some(t=>t.hp>0&&t.side==='foe'&&inRange(u,u,t));
+  const hint=S.over?'Pertempuran selesai.':
+    target?'Serang: -'+damage(u,target)+', sisa HP '+Math.max(0,target.hp-damage(u,target))+'. Ketuk sekali lagi untuk menyerang.':
+    seen?'Kotak berwarna: bisa ia tuju. Garis merah putus-putus: tambahan jangkauan serangnya.':
+    !mine?'Musuh sedang bergerak.':
+    S.moved?(anyTarget?'Ketuk musuh merah dua kali untuk menyerang, atau akhiri giliran.':'Tidak ada musuh dalam jarak. Akhiri giliran atau batal gerak.'):
+    'Kotak biru: gerak. Garis emas: jarak serang dari sini. Ketuk musuh merah dua kali untuk menyerang.';
+  $('info').innerHTML='<p class="mute">'+(target?'Sasaran':seen?'Info unit':mine?'Giliranmu':S.over?'Unit terakhir':'Giliran musuh')+'</p><h2>'+label(s)+'</h2>'+
+    '<dl><div><dt>HP</dt><dd>'+s.hp+'/'+k.hp+'</dd></div><div><dt>Serang</dt><dd>'+k.atk+'</dd></div><div><dt>Gerak</dt><dd>'+k.move+
+    '</dd></div><div><dt>Jarak</dt><dd>'+(k.min===k.max?k.min:k.min+'-'+k.max)+'</dd></div><div><dt>Cepat</dt><dd>'+k.spd+'</dd></div></dl>'+(forest(s.x,s.y)&&s.hp>0?'<p class="mute">Di hutan: kerusakan diterima -1.</p>':'')+'<p>'+hint+'</p>';
+
+  $('log').innerHTML=S.log.map(t=>'<li>'+t+'</li>').join('');
+  $('end').disabled=!mine;$('undo').disabled=!(mine&&S.moved);
+  [...$('maps').children].forEach((b,i)=>{b.setAttribute('aria-pressed',i===S.map);
+    b.innerHTML=armed===i?'Ketuk lagi':(i+1)+'. '+MAPS[i].short+(stars[i]?' <span class="stars">'+starText(stars[i])+'</span>':'')});
+  $('restart').textContent=armed==='restart'?'Ketuk lagi untuk ulang':'Ulang map';
+  $('result').hidden=!S.over;
+  if(S.over){
+    const win=S.over==='win',last=S.map===MAPS.length-1;
+    $('rStars').textContent=win?starText(alive('ally')):'';
+    $('rTitle').textContent=win?'Menang!':'Kalah';
+    $('rText').textContent=win?(last?'Semua map sudah ditaklukkan.':MAPS[S.map].name+' direbut dalam '+S.round+' ronde.'):'Semua unitmu gugur. Coba atur jarak lebih hati-hati.';
+    $('rNext').hidden=!win;$('rNext').textContent=last?'Main dari map 1':'Map berikutnya';
+  }
+}
+
+MAPS.forEach((m,i)=>{const b=document.createElement('button');b.onclick=()=>confirmLoad(i,i);$('maps').appendChild(b)});
+$('end').onclick=()=>{if(cur().side==='ally'&&!S.over&&(FAST||performance.now()-turnAt>400)){say(label(cur())+' bertahan.');endTurn()}};
+$('undo').onclick=()=>{if(S.moved){aim=null;move(cur(),S.moved.x,S.moved.y);S.moved=null;render()}};
+$('restart').onclick=()=>confirmLoad('restart',S.map);
+$('rRetry').onclick=()=>load(S.map);
+$('rNext').onclick=()=>load((S.map+1)%MAPS.length);
+$('threat').onclick=()=>{showThreat=!showThreat;render()};
+$('sound').onclick=()=>{sound=!sound;render()};
+$('queue').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const id=+c.dataset.id;aim=null;inspect=id===cur().id?null:id;render()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){inspect=null;aim=null;render();return}
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],p=document.activeElement?.dataset.pos;
+  if(!d||!p)return;
+  const [x,y]=p.split(',').map(Number);
+  $('board').querySelector('[data-pos="'+Math.max(0,Math.min(N-1,x+d[0]))+','+Math.max(0,Math.min(N-1,y+d[1]))+'"]').focus();
+  e.preventDefault();
+});
+
+function confirmLoad(key,map){
+  if(S.over||S.log.length<2&&!S.moved||armed===key){load(map);return}
+  armed=key;clearTimeout(armTimer);armTimer=setTimeout(()=>{armed=null;render()},2500);render();
+}
+function start(data){
+  if(data&&data.S){S=data.S;begin()}else load(0);
+}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+
+</body></html>
