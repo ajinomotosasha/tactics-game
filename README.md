@@ -1,6 +1,6 @@
 # Resonance Tactics
 
-Original offline turn-based tactics game for make.fun. Command five named tone-heroes — Bellguard, Stringshot, Windlancer, Void Cantor and Dawn Mender — across five maps against enemy AI. Units act in visible speed order, with exact attack forecasts, move/range overlays, numbered danger-zone threat counts, forest cover, water, sound, keyboard and mouse.
+Original offline turn-based tactics game for make.fun. Command five named tone-heroes — Bellguard, Stringshot, Windlancer, Void Cantor and Dawn Mender — across five maps against enemy AI. Units act in visible speed order, with exact attack forecasts, move/range overlays, numbered danger-zone threat counts, forest cover, water, sound, and full keyboard + mouse play. Hovering or focusing a tile draws red threat tethers from every enemy that can strike it, gold/blue lines link heroes in Harmony or resonance, and a red KILL badge marks a forecast that defeats its target. Moves can be undone (Z, Backspace or right-click) before attacking; attacks land with hitstop, floating damage/GUARD/RESONANCE text and pitch-varied sound; enemy turns run at a readable 250/200/250 ms tempo. Keyboard: Arrow keys/WASD move the gold grid cursor, Enter/Space selects or attacks, Tab previews the next hero, 1–5 preview a hero and their reach, Esc cancels. The victory panel is translucent so the cleared board stays visible behind the stars and Encore grade.
 
 ## Signature mechanics
 
@@ -29,7 +29,8 @@ Open `game/index.html` in desktop Chrome. No network requests or build step.
 - `game/legend.js` — always-visible mechanic legend chips and phase HUD, so screenshots read in two seconds
 - `game/objective.js` — objective HUD: map/round progress, enemies and heroes left, clear percentage, win/lose state
 - `game/encore.js` — Encore score: performance points and S/A/B/C/D grade from KOs, heroes standing, Chain, tones and rounds
-- `game/ui.js` — board rendering, threat counts, skills, keyboard/mouse input
+- `game/polish.js` — v14.1 pure helpers: threat tethers, lethal (KILL) read, resonance links, undo move, Tab next-hero order, anti-soft-lock melee-path proof for all five maps
+- `game/ui.js` — board rendering, tether/link overlay, skills, full keyboard cursor + mouse input, hitstop/shake feedback
 - `game/tests.js` — headless checks for maps, heroes, forecast, chain, choice, cascade and dissonance
 - `main.ts` + `vendor/makefun-game.ts` — make.fun dossier builder from the official kit
 
@@ -51,6 +52,10 @@ Open `game/index.html` in desktop Chrome. No network requests or build step.
 | Forecast | exact damage breakdown before confirming |
 | Objective HUD | map/round, enemies/heroes left and clear progress always visible |
 | Encore score | KOs + heroes standing + Chain + tones − slow rounds; clean all-hero clear grades S |
+| Threat tether | hover/focus a tile: red lines from every enemy that can strike it |
+| KILL badge | exact forecast defeats that enemy |
+| Undo | Z / Backspace / right-click undoes a move before attacking |
+| Keyboard | WASD/arrows cursor, Enter/Space confirm, Tab next hero, 1–5 preview hero |
 
 ## Vision
 
@@ -58,4 +63,4 @@ Formation is music: where heroes stand relative to each other and to the note-ti
 
 ## Tests
 
-`game/tests.js` headless checks (61) cover five maps/heroes, tone-match +2, forecast breakdown, harmony, Overdrive ready at chain +2, Ignite and Bank paths, Cascade KOs, Dissonance -1, Resonance Echo spawn/merge/decay/Cascade-x2/trajectory/AI-avoid, Pentatonic Finale five-tone heal/once-per-round/reset, Counterpoint Guard take/forecast/spend/expire/AI-avoid, objective HUD progress/state, Encore score/grade, and chain/overdrive reset. Run by loading data+overdrive+resonance+engine+tests in Node VM.
+`game/tests.js` headless checks (71) cover five maps/heroes, tone-match +2, forecast breakdown, harmony, Overdrive ready at chain +2, Ignite and Bank paths, Cascade KOs, Dissonance -1, Resonance Echo spawn/merge/decay/Cascade-x2/trajectory/AI-avoid, Pentatonic Finale five-tone heal/once-per-round/reset, Counterpoint Guard take/forecast/spend/expire/AI-avoid, objective HUD progress/state, Encore score/grade, chain/overdrive reset, and v14.1 polish (threat tethers, KILL read, resonance links, undo, Tab order, anti-soft-lock melee path on all five maps). Run by loading data+overdrive+resonance+engine+tests in Node VM.

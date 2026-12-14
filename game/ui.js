@@ -1,4 +1,7 @@
-/* 06 UI/input: board rendering, threat counts, skills, keyboard and mouse. */
+/* 06 UI/input: board rendering, threat counts, skills, keyboard and mouse.
+   v14.1: threat tethers on hover/focus, KILL badge, resonance links,
+   hitstop/shake, full keyboard cursor (WASD/Tab/1-5/Enter/Z). */
+let hoverPos=null,cursorPos=null,hitstopUntil=0;
 function render(){
   document.body.dataset.map=S.map;document.body.dataset.chain=S.chain||0;document.body.dataset.overdrive=S.overdrive?1:0;document.body.dataset.finale=S.finale?1:0;
   const u=cur(),mine=!S.over&&u.side==='ally',seen=inspect!=null?S.units[inspect]:null;
@@ -32,14 +35,18 @@ function render(){
         b.classList.add('hit');desc+=', can be attacked';
         if(o===target)b.classList.add('aim');
         const d=damage(u,o);
-        b.insertAdjacentHTML('beforeend','<span class="dmg'+(d>=o.hp?' ko">KO':'">-'+d)+'</span>');
+        b.insertAdjacentHTML('beforeend','<span class="dmg'+(isLethal(u,o)?' ko">KILL':'">-'+d)+'</span>');if(isLethal(u,o)){b.classList.add('lethal');desc+=', lethal: forecast defeats this enemy'}
       }
     }
     pops.filter(p=>p.x===x&&p.y===y).forEach(p=>{b.querySelector('.unit')?.classList.add('shake');b.insertAdjacentHTML('beforeend','<span class="pop">'+p.text+'</span>')});
-    b.setAttribute('aria-label',desc);b.onclick=()=>tap(x,y);
+    if(cursorPos&&cursorPos.x===x&&cursorPos.y===y)b.classList.add('cursor');
+    b.setAttribute('aria-label',desc);b.onclick=()=>{cursorPos={x,y};tap(x,y)};
+    b.onmouseenter=()=>{if(!hoverPos||hoverPos.x!==x||hoverPos.y!==y){hoverPos={x,y};drawTethers()}};
+    b.onfocus=()=>{cursorPos={x,y};hoverPos={x,y};drawTethers()};
     board.appendChild(b);
   }
   pops=[];
+  drawTethers();
   /* Slide tokens from their previous tile to the new tile. */
   const step=board.firstChild.offsetWidth+2,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   for(const w of S.units){
@@ -68,7 +75,7 @@ function render(){
   const s=target||seen||u,k=TYPES[s.type];
   const anyTarget=S.units.some(t=>t.hp>0&&t.side==='foe'&&inRange(u,u,t));
   const hint=S.over?'Battle finished.':
-    target?'Forecast: '+forecastParts(u,target).map(p=>p[0]+' '+(p[1]>0?'+':'')+p[1]).join(' · ')+' = -'+damage(u,target)+' damage, target HP left '+Math.max(0,target.hp-damage(u,target))+(echoAt(target.x,target.y)?' Echo trajectory: target stands in a '+echoAt(target.x,target.y).tone+' Echo ('+echoAt(target.x,target.y).turns+' round'+(echoAt(target.x,target.y).turns>1?'s':'')+(echoAt(target.x,target.y).stack>=2?', merged: Cascade -2':'')+').':'')+(echoTrajectory(u).length?' Dashed →ECHO tiles are Echoes you can reach next move; a second Echo there merges x2.':'')+(damage(u,target)>=target.hp?(S.overdrive?' — KO keeps Overdrive burning.':S.overdriveReady?' — KO Cascades onto adjacent ◆ enemies.':S.chain>=1?' — KO readies the Ignite-or-Bank Overdrive choice and Cascades onto adjacent ◆ enemies.':' — KO charges Resonance Chain and Cascades onto adjacent ◆ enemies.'):'.')+' Click again to confirm attack.':
+    target?(isLethal(u,target)?'KILL — Forecast: ':'Forecast: ')+forecastParts(u,target).map(p=>p[0]+' '+(p[1]>0?'+':'')+p[1]).join(' · ')+' = -'+damage(u,target)+' damage, target HP left '+Math.max(0,target.hp-damage(u,target))+(echoAt(target.x,target.y)?' Echo trajectory: target stands in a '+echoAt(target.x,target.y).tone+' Echo ('+echoAt(target.x,target.y).turns+' round'+(echoAt(target.x,target.y).turns>1?'s':'')+(echoAt(target.x,target.y).stack>=2?', merged: Cascade -2':'')+').':'')+(echoTrajectory(u).length?' Dashed →ECHO tiles are Echoes you can reach next move; a second Echo there merges x2.':'')+(damage(u,target)>=target.hp?(S.overdrive?' — KO keeps Overdrive burning.':S.overdriveReady?' — KO Cascades onto adjacent ◆ enemies.':S.chain>=1?' — KO readies the Ignite-or-Bank Overdrive choice and Cascades onto adjacent ◆ enemies.':' — KO charges Resonance Chain and Cascades onto adjacent ◆ enemies.'):'.')+' Click again to confirm attack.':
     seen?'Colored tiles: reachable. Red dashed tiles: extended strike range.':
     !mine?'Enemy is moving.':
     S.moved?(anyTarget?'Click a red enemy twice to attack, use Skill, or Guard / End turn (-2 next hit).':'No enemy in range. Use Skill, end turn, or undo move.'):
@@ -99,12 +106,14 @@ function useSkill(){const u=cur();if(S.over||u.side!=='ally'||S.skillUsed[u.id])
  else if(u.type==='lancer'){const t=foes.sort((a,b)=>dist(u,a)-dist(u,b))[0];if(t){hurt(t,4);const nx=t.x+Math.sign(t.x-u.x),ny=t.y+Math.sign(t.y-u.y);if(nx>=0&&ny>=0&&nx<N&&ny<N&&!water(nx,ny)&&!at(nx,ny)){t.x=nx;t.y=ny}}}
  else if(u.type==='mage')foes.filter(t=>dist(u,t)<=2).forEach(t=>hurt(t,3));
  else if(u.type==='cleric'){const t=S.units.filter(t=>t.hp>0&&t.side==='ally').sort((a,b)=>a.hp/TYPES[a.type].hp-b.hp/TYPES[b.type].hp)[0];if(t){t.hp=Math.min(TYPES[t.type].hp,t.hp+5+bank);pops.push({x:t.x,y:t.y,text:'+'+(5+bank)});spawnEcho(t.x,t.y,TYPES[u.type].tone,u)}}
- soundTone(u);say(label(u)+' uses '+TYPES[u.type].skill.split(':')[0]+'.');sfx('ko');endTurn()}
+ document.body.classList.remove('screenshake');void document.body.offsetWidth;document.body.classList.add('screenshake');hitstopUntil=performance.now()+55;soundTone(u);say(label(u)+' uses '+TYPES[u.type].skill.split(':')[0]+'.');sfx('ko');endTurn()}
 $('skill').onclick=useSkill;
 $('ignite').onclick=()=>igniteOverdrive();
 $('bank').onclick=()=>bankOverdrive();
 $('end').onclick=()=>{if(cur().side==='ally'&&!S.over&&(FAST||performance.now()-turnAt>400)){takeGuard(cur());endTurn()}};
-$('undo').onclick=()=>{if(S.moved){aim=null;move(cur(),S.moved.x,S.moved.y);S.moved=null;render()}};
+$('undo').onclick=()=>{if(undoMove())render()};
+$('board').oncontextmenu=e=>{e.preventDefault();if(undoMove())render()};
+$('board').onmouseleave=()=>{hoverPos=null;drawTethers()};
 $('restart').onclick=()=>confirmLoad('restart',S.map);
 $('rRetry').onclick=()=>load(S.map);
 $('rNext').onclick=()=>load((S.map+1)%MAPS.length);
@@ -112,14 +121,50 @@ $('threat').onclick=()=>{showThreat=!showThreat;render()};
 $('sound').onclick=()=>{sound=!sound;render()};
 $('queue').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const id=+c.dataset.id;aim=null;inspect=id===cur().id?null:id;render()};
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){inspect=null;aim=null;render();return}
-  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],p=document.activeElement?.dataset.pos;
-  if(!d||!p)return;
-  const [x,y]=p.split(',').map(Number);
-  $('board').querySelector('[data-pos="'+Math.max(0,Math.min(N-1,x+d[0]))+','+Math.max(0,Math.min(N-1,y+d[1]))+'"]').focus();
-  e.preventDefault();
+  const k=e.key;
+  if(k==='Escape'){inspect=null;aim=null;render();return}
+  if((k==='z'||k==='Z'||k==='Backspace')&&undoMove()){e.preventDefault();render();return}
+  if(k==='Tab'){
+    e.preventDefault();const id=nextHeroId(S.qi);
+    if(id!=null){inspect=id===cur().id?null:id;cursorPos={x:S.units[id].x,y:S.units[id].y};render();focusCursor()}
+    return;
+  }
+  if(/^[1-5]$/.test(k)){
+    const heroes=S.units.filter(u=>u.hp>0&&u.side==='ally'),h=heroes[+k-1];
+    if(h){inspect=h.id===cur().id?null:h.id;aim=null;cursorPos={x:h.x,y:h.y};render();focusCursor()}
+    return;
+  }
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],
+           a:[-1,0],d:[1,0],w:[0,-1],s:[0,1],A:[-1,0],D:[1,0],W:[0,-1],S:[0,1]}[k];
+  if(d){
+    e.preventDefault();
+    const p=cursorPos||{x:cur().x,y:cur().y};
+    cursorPos={x:Math.max(0,Math.min(N-1,p.x+d[0])),y:Math.max(0,Math.min(N-1,p.y+d[1]))};
+    hoverPos={...cursorPos};render();focusCursor();return;
+  }
+  if(k==='Enter'||k===' '){
+    const p=cursorPos||(document.activeElement?.dataset.pos?(()=>{const[a,b]=document.activeElement.dataset.pos.split(',').map(Number);return{x:a,y:b}})():null);
+    if(p){e.preventDefault();tap(p.x,p.y)}
+  }
 });
+function focusCursor(){
+  if(!cursorPos)return;
+  $('board').querySelector('[data-pos="'+cursorPos.x+','+cursorPos.y+'"]')?.focus({preventScroll:true});
+  hoverPos={...cursorPos};drawTethers();
+}
 
+function drawTethers(){
+  const wrap=document.querySelector('.boardwrap');if(!wrap)return;
+  let svg=wrap.querySelector('#tethers');
+  if(!svg){svg=document.createElementNS(document.querySelector('svg').namespaceURI,'svg');svg.id='tethers';svg.setAttribute('viewBox','0 0 8 8');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');wrap.appendChild(svg)}
+  const lines=[];
+  for(const l of resonanceLinks())lines.push('<line class="link '+l.kind+'" x1="'+(l.a.x+.5)+'" y1="'+(l.a.y+.5)+'" x2="'+(l.b.x+.5)+'" y2="'+(l.b.y+.5)+'"/>');
+  if(hoverPos&&!S.over)for(const e of threatsAt(hoverPos.x,hoverPos.y))
+    lines.push('<line class="tether" x1="'+(e.x+.5)+'" y1="'+(e.y+.5)+'" x2="'+(hoverPos.x+.5)+'" y2="'+(hoverPos.y+.5)+'"/><circle class="tetherdot" cx="'+(hoverPos.x+.5)+'" cy="'+(hoverPos.y+.5)+'" r=".14"/>');
+  const u=cur(),target=aim!=null?S.units[aim]:null;
+  if(target&&u&&u.side==='ally')lines.push('<line class="aimline'+(isLethal(u,target)?' lethal':'')+'" x1="'+(u.x+.5)+'" y1="'+(u.y+.5)+'" x2="'+(target.x+.5)+'" y2="'+(target.y+.5)+'"/>');
+  svg.innerHTML=lines.join('');
+}
 function confirmLoad(key,map){
   if(S.over||S.log.length<2&&!S.moved||armed===key){load(map);return}
   armed=key;clearTimeout(armTimer);armTimer=setTimeout(()=>{armed=null;render()},2500);render();

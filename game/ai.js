@@ -24,10 +24,10 @@ function plan(u){
 function enemyTurn(){
   const g=gen,u=cur(),wait=ms=>new Promise(r=>setTimeout(r,FAST?0:ms));
   (async()=>{
-    await wait(500);if(g!==gen)return;
-    const a=plan(u);move(u,a.p.x,a.p.y);render();
-    await wait(400);if(g!==gen)return;
-    if(a.t){attack(u,a.t);render();await wait(600);if(g!==gen)return}
+    aim=null;inspect=u.id;render();await wait(250);if(g!==gen)return;
+    const a=plan(u);inspect=null;move(u,a.p.x,a.p.y);render();
+    await wait(200);if(g!==gen)return;
+    if(a.t){attack(u,a.t);render();await wait(250);if(g!==gen)return}
     endTurn();
   })();
 }

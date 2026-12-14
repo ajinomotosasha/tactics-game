@@ -273,3 +273,18 @@ Belum submit, tunggu OK Laurent.
 ## Offhand review 2026-12-14 06:55 WIB
 
 Claude (Offhand 103EEBB8) marked the public repo blocked: v14 not yet in repo, README old, no screenshots/ folder, transcript was only a summary, vendor/game/check/Chrome unverified. Laurent then said: kerjain. This pass pushes v14 text sources, expands this transcript with the verbatim session summaries above, and re-checks from a clean clone. Not submitted; awaiting Laurent approval.
+
+## v14.1 polish 2026-12-14 (Offhand 85DB2E8B)
+
+Laurent said: kerjakan. Package: threat-on-hover tethers + KILL lethal
+badge + resonance/Harmony link lines on the 8x8 board; undo move via
+Z/Backspace/right-click; hitstop, skill screen-shake, floating
+KILL/GUARD/RESONANCE text, pitch-varied Web Audio with safe resume;
+enemy tempo 250 ms highlight, 200 ms move, 250 ms strike; full keyboard
+(WASD/arrows gold cursor, Tab next hero, 1-5 hero preview + reach,
+Enter/Space confirm/attack, Esc cancel); translucent victory panel with
+board visible; 4 fresh real-render screenshots 1280x900 under 256 KiB
+(garden move+danger+tethers, river KILL forecast+skill, ruins round-3
+turn order+Overdrive choice, victory overlay); anti-soft-lock melee-path
+test for all 5 maps; headless tests 71/71. Not submitted; awaiting
+Laurent OK before submit (deadline 14 Dec 23:00 WIB).

@@ -9,11 +9,11 @@ const NOTES={move:[[330,.05]],hit:[[160,.09]],ko:[[220,.07],[110,.16]],win:[[523
 function sfx(name){
   if(!sound||FAST)return;
   try{
-    audio=audio||new AudioContext();audio.resume();
+    audio=audio||new AudioContext();const rp=audio.resume();if(rp&&rp.catch)rp.catch(()=>{});const pitch=0.94+Math.random()*0.12;
     let t=audio.currentTime;
     for(const [f,d] of NOTES[name]){
       const o=audio.createOscillator(),g=audio.createGain();
-      o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+      o.type='triangle';o.frequency.value=f*pitch;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
       o.connect(g).connect(audio.destination);o.start(t);o.stop(t+d);t+=d;
     }
   }catch(e){}

@@ -60,7 +60,8 @@ function threat(){
 function attack(u,t){
   const dmg=damage(u,t),guarded=guardPenalty(u,t)>0;
   t.hp=Math.max(0,t.hp-dmg);
-  pops.push({x:t.x,y:t.y,text:t.hp?'-'+dmg:'KO'});
+  pops.push({x:t.x,y:t.y,text:!t.hp?'KILL':'-'+dmg+(guarded?' GUARD':resonanceBonus(u)?' RESONANCE +'+resonanceBonus(u):'')});
+  if(typeof hitstopUntil!=='undefined')hitstopUntil=performance.now()+(t.hp?50:60);
   if(typeof sfx==='function')sfx(t.hp?'hit':'ko');
   if(guarded)spendGuard(u,t);
   say(label(u)+' attacks '+label(t)+' (-'+dmg+')'+(t.hp?'.':'. '+label(t)+' defeated!'));

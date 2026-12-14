@@ -150,4 +150,23 @@ function runResonanceTests(assert){
     S.round=5;assert(encoreState().points===900,'slow rounds cost encore points');
     S.units[0].hp=0;S.over='lose';assert(encoreState().grade==='A','encore grade still reflects cleared progress on defeat');
   }
+
+  /* v14.1 polish: threats, lethal, links, undo, Tab order, soft-lock. */
+  if(typeof threatsAt==='function'){
+    S={map:0,chain:0,log:[],echoes:[],moved:null,over:null,queue:[0,1,2],qi:0,units:[
+      {id:0,type:'archer',side:'ally',x:3,y:5,hp:9},
+      {id:1,type:'raider',side:'foe',x:3,y:2,hp:4},
+      {id:2,type:'cleric',side:'ally',x:4,y:5,hp:10}]};
+    assert(threatsAt(3,4).some(e=>e.id===1),'threat-on-hover finds enemy that can strike the tile');
+    assert(threatsAt(0,7).length===0,'safe tile has no threat tethers');
+    assert(isLethal(S.units[0],S.units[1])===true,'KILL when exact forecast defeats target');
+    S.units[1].hp=9;assert(isLethal(S.units[0],S.units[1])===false,'no KILL when target survives forecast');
+    assert(resonanceLinks().some(l=>l.kind==='harmony'),'adjacent heroes draw a Harmony link');
+    S.moved={x:3,y:6};S.units[0].y=4;
+    assert(undoMove()===true&&S.units[0].y===6&&S.moved===null,'undoMove restores pre-move tile');
+    assert(undoMove()===false,'undoMove with nothing moved is a no-op');
+    assert(nextHeroId(0)===2,'Tab target is next unacted hero in queue');
+    assert(nextHeroId(2)===null,'Tab target null after last hero');
+    assert(MAPS.every((m,i)=>mapHasMeleePath(i)),'all 5 maps: melee path to every foe, no soft-lock');
+  }
 }
