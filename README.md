@@ -1,5 +1,9 @@
 # Resonance Tactics
 
+[![make.fun · best-turn-based-tactics-game-20261213-1600](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+[![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/ajinomotosasha/tactics-game/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/ajinomotosasha/tactics-game/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+
 Original offline turn-based tactics game for make.fun. Command five named tone-heroes — Bellguard, Stringshot, Windlancer, Void Cantor and Dawn Mender — across five maps against enemy AI. Units act in visible speed order, with exact attack forecasts, move/range overlays, numbered danger-zone threat counts, forest cover, water, sound, and full keyboard + mouse play. Hovering or focusing a tile draws red threat tethers from every enemy that can strike it, gold/blue lines link heroes in Harmony or resonance, and a red KILL badge marks a forecast that defeats its target. Moves can be undone (Z, Backspace or right-click) before attacking; attacks land with hitstop, floating damage/GUARD/RESONANCE text and pitch-varied sound; enemy turns run at a readable 250/200/250 ms tempo. Keyboard: Arrow keys/WASD move the gold grid cursor, Enter/Space selects or attacks, Tab previews the next hero, 1–5 preview a hero and their reach, Esc cancels. The victory panel is translucent so the cleared board stays visible behind the stars and Encore grade.
 
 ## Signature mechanics
